@@ -45,14 +45,23 @@ Robots Discovery:
 
 ## Example
 - py recon.py --domain google.com --scan --startport 80 --endport 100
+
 [+] Resolving google.com..
+
 [+] Resolved google.com
+
 [+] A Records:
+
 -> 172.217.21.14
+
 [+] Staring Scan..
+
 Timeout 0.5s
+
 Scanning Ports 80-100..
+
 Scanning IP 1/1: 172.217.21.14
+
 [OPEN] 80
 
 ## Disclaimer
