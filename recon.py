@@ -6,7 +6,7 @@ import ssl
 
 parser = argparse.ArgumentParser("Scanner V1")
 parser.add_argument("--domain", required=True, help="Enter the domain you wish to scan")
-group = parser.add_mutually_exclusive_group(required=True)
+group = parser.add_mutually_exclusive_group()
 group.add_argument("--scan", action='store_true')
 group.add_argument("--headers", action='store_true')
 group.add_argument("--robots", action='store_true')
