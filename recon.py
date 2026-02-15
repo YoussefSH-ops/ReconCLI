@@ -2,7 +2,8 @@ import argparse
 import socket
 import http.client
 import ssl
-
+from concurrent.futures import ThreadPoolExecutor, as_completed
+MAX_WORKERS = 100
 
 parser = argparse.ArgumentParser("Scanner V1")
 parser.add_argument("--domain", required=True, help="Enter the domain you wish to scan")
@@ -18,15 +19,15 @@ args = parser.parse_args()
 domain = args.domain
 try:
     start_port = int(args.startport)
-except TypeError:
+except (TypeError, ValueError):
     start_port = 1
 try:
     end_port = int(args.endport)
-except TypeError:
+except (TypeError, ValueError):
     end_port = 1024
 try:
     timeout = float(args.timeout)
-except TypeError:
+except (TypeError, ValueError):
     timeout = 0.5
 
 
@@ -49,23 +50,37 @@ def dns_resolution(domain):
 resolved, ips = dns_resolution(domain)
 
 # == DNS SCANNING ==
-def port_scan(resolved):
+def scan(resolved):
     if resolved and args.scan:
-        if end_port > start_port and start_port > 0 and end_port > 0 and timeout >= 0.1:
+        if end_port >= start_port and start_port > 0 and end_port > 0 and timeout >= 0.1:
             print("[+] Staring Scan..")
             print(f"Timeout {timeout}s")
             print(f"Scanning Ports {start_port}-{end_port}..")
             for i in range(0, len(ips)):
                 print(f"Scanning IP {i+1}/{len(ips)}: {ips[i]}")
-                for x in range(start_port, end_port + 1):
-                    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-                    sock.settimeout(timeout)
-                    result = sock.connect_ex((ips[i], x))
-                    if result == 0:
-                        print(f"[OPEN] {x}")
-                    sock.close()
+                with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
+                    futures = []
+                    for port in range(start_port, end_port + 1):
+                        future = executor.submit(port_scan, ips[i], port, timeout)
+                        futures.append(future)
+                    for future in as_completed(futures):
+                        ip, port, status = future.result()
+                        if status:
+                            print(f"[OPEN] {port}")
+            print("[+] Done")
         else:
             print("[-] Invalid Port Range")
+def port_scan(ip, port, timeout):
+    status = False
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.settimeout(timeout)
+    result = sock.connect_ex((ip, port))
+    if result == 0:
+        status = True
+    else:
+        status = False
+    sock.close()
+    return (ip, port, status)
 # == HEADER SCANNING ==
 def headers(resolved):
     success = False
@@ -142,7 +157,7 @@ def robots(resolved):
 
 def main():
     if args.scan:
-        port_scan(resolved)
+        scan(resolved)
     if args.headers:
         headers(resolved)
     if args.robots:
